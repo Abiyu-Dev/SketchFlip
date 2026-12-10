@@ -1,0 +1,18 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #9fc3d9; color: #16242e; font: 16px/1.5 Karla, sans-serif; }
+main { max-width: 1200px; margin: auto; padding: 20px; display: grid; grid-template-columns: 2fr 1fr; gap: 24px; align-items: start; }
+header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+h1 { margin: 0; font: 48px 'Gochi Hand', cursive; }
+header a { background: #ffdd33; color: #16242e; padding: 8px 14px; border: 2px solid #16242e; border-radius: 20px; text-decoration: none; font-weight: 700; }
+.stage { background: #fffdf7; padding: 36px 16px 16px; box-shadow: 8px 8px 0 #16242e33;
+  background-image: radial-gradient(circle, #9fc3d9 8px, transparent 9px); background-size: 80px 36px; background-repeat: repeat-x; }
+canvas { width: 100%; height: auto; border: 2px solid #16242e; }
+input, select, textarea, button { font: inherit; padding: 8px; border: 2px solid #16242e; border-radius: 4px; background: #fff; width: 100%; }
+label { display: block; font-weight: 700; margin-bottom: 10px; }
+.row { display: flex; gap: 8px; align-items: end; }
+button { width: auto; cursor: pointer; font-weight: 700; }
+button:disabled { opacity: .4; cursor: default; }
+.go { background: #d6336c; color: #fff; flex: 1; }
+:focus-visible { outline: 3px solid #d6336c; }
+[role=status] { overflow-wrap: anywhere; }
+@media (max-width: 800px) { main { grid-template-columns: 1fr; } }
