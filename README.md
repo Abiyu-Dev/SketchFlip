@@ -2,7 +2,7 @@
 Type a story, get a hand-drawn flipbook animation. An AI model writes drawing data frame by frame; your browser draws it.
 React + Django REST Framework. Bring your own API key (Gemini, Anthropic, or any OpenAI-compatible provider).
 
-## Run on Windows 10
+## Run 
 1. Install Python 3.10+ (tick "Add to PATH"), Node.js LTS and Git.
 2. Unzip, then open two Command Prompt windows in the `sketchflip` folder.
 
