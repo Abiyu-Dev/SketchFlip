@@ -1,41 +1,35 @@
-// Seeded wobble gives the "boiling line" look of hand-drawn flipbooks.
-function rng(seed) {
-  return () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 2.4;
+import rough from "roughjs";
+
+const gens = new WeakMap();
+const gen = (canvas) => gens.get(canvas) || gens.set(canvas, rough.canvas(canvas)).get(canvas);
+
+function hash(n) {
+  n = Math.imul(n ^ (n >>> 16), 2246822507);
+  return (Math.imul(n ^ (n >>> 13), 3266489909) >>> 0) % 2147483646 + 1;
 }
 
-function path(ctx, pts, closed, j) {
-  ctx.beginPath();
-  pts.forEach(([x, y], i) => {
-    if (!i) return ctx.moveTo(x + j(), y + j());
-    const [px, py] = pts[i - 1];
-    ctx.quadraticCurveTo((px + x) / 2 + j() * 2, (py + y) / 2 + j() * 2, x + j(), y + j());
-  });
-  if (closed) ctx.closePath();
-}
-
-export function draw(ctx, frame, index) {
+// boil changes a few times per second, which gives the "boiling line" look of hand-drawn flipbooks.
+export function draw(ctx, frame, index, boil = index) {
+  ctx.globalAlpha = 1;
   ctx.fillStyle = frame?.bg || "#fffdf7";
   ctx.fillRect(0, 0, 800, 450);
   ctx.lineCap = ctx.lineJoin = "round";
-  const j = rng(index * 97 + 13);
-  for (const s of frame?.shapes || []) {
-    ctx.strokeStyle = s.color || "#222";
-    ctx.lineWidth = s.w || 3;
+  const rc = gen(ctx.canvas);
+  (frame?.shapes || []).forEach((s, n) => {
+    ctx.globalAlpha = Math.min(1, Math.max(0, s.alpha ?? 1));
+    const color = s.color || "#222";
     if (s.type === "text") {
-      ctx.fillStyle = s.color || "#222";
+      ctx.fillStyle = color;
       ctx.font = `${s.size || 28}px 'Gochi Hand', cursive`;
       ctx.fillText(String(s.text ?? ""), s.x, s.y);
-      continue;
+      return;
     }
-    let pts = s.pts, closed = s.closed;
-    if (s.type === "circle") {
-      pts = Array.from({ length: 17 }, (_, i) => [
-        s.x + s.r * Math.cos((i / 16) * 2 * Math.PI), s.y + s.r * Math.sin((i / 16) * 2 * Math.PI)]);
-      closed = true;
+    const o = { stroke: color, strokeWidth: s.w || 3, roughness: 1.2, bowing: 1.5,
+      seed: hash(boil * 131 + n * 17 + 7), fill: s.fill, fillStyle: "solid" };
+    if (s.type === "circle") rc.circle(s.x, s.y, s.r * 2, o);
+    else if (Array.isArray(s.pts) && s.pts.length > 1) {
+      if (s.closed) rc.polygon(s.pts, o); else rc.curve(s.pts, o);
     }
-    if (!Array.isArray(pts)) continue;
-    path(ctx, pts, closed, j);
-    if (s.fill) { ctx.fillStyle = s.fill; ctx.fill(); }
-    ctx.stroke();
-  }
+  });
+  ctx.globalAlpha = 1;
 }

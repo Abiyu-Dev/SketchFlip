@@ -14,5 +14,7 @@ button { width: auto; cursor: pointer; font-weight: 700; }
 button:disabled { opacity: .4; cursor: default; }
 .go { background: #d6336c; color: #fff; flex: 1; }
 :focus-visible { outline: 3px solid #d6336c; }
+.check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+.check input { width: auto; }
 [role=status] { overflow-wrap: anywhere; }
 @media (max-width: 800px) { main { grid-template-columns: 1fr; } }

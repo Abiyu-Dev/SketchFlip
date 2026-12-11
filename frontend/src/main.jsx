@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { animate } from "./ai";
 import { draw } from "./draw";
+import { frameAt } from "./blend";
+import { exportMp4, BOIL_RATE } from "./export";
 import "./style.css";
 
 const BMC = import.meta.env.VITE_BMC_URL || "https://buymeacoffee.com/YOUR_NAME";
@@ -17,6 +19,7 @@ function App() {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [smooth, setSmooth] = useState(true);
   const canvas = useRef(), abort = useRef();
   const total = Math.min(600, Math.max(1, Math.round(opt.fps * opt.seconds)));
   const local = cfg.provider === "ollama";
@@ -39,12 +42,22 @@ function App() {
     if (provider === "ollama") { setOpt({ ...opt, batch: 1 }); loadModels(base_url); }
   }
 
-  useEffect(() => { if (!recording) draw(canvas.current.getContext("2d"), frames[i], i); }, [frames, i, recording]);
+  useEffect(() => { if (!recording && !playing) draw(canvas.current.getContext("2d"), frames[i], i); }, [frames, i, recording, playing]);
   useEffect(() => {
     if (!playing || !frames.length) return;
-    const t = setInterval(() => setI((n) => (n + 1) % frames.length), 1000 / opt.fps);
-    return () => clearInterval(t);
-  }, [playing, frames.length, opt.fps]);
+    const ctx = canvas.current.getContext("2d");
+    const t0 = performance.now(), start = i;
+    let raf, last = -1;
+    const tick = (now) => {
+      const pos = (start + ((now - t0) * opt.fps) / 1000) % frames.length;
+      draw(ctx, frameAt(frames, pos, smooth), 0, Math.floor((pos / opt.fps) * BOIL_RATE));
+      const k = Math.floor(pos);
+      if (k !== last) { last = k; setI(k); }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, frames, opt.fps, smooth]);
 
   async function run(fresh) {
     if ((!local && !cfg.api_key) || !cfg.model || !story.trim()) return setStatus(local ? "Pick a model and write a story first." : "Add your API key, model name and story first.");
@@ -63,23 +76,18 @@ function App() {
     setBusy(false);
   }
 
-  function exportVideo() {
-    const ctx = canvas.current.getContext("2d");
-    const rec = new MediaRecorder(canvas.current.captureStream(30), { mimeType: "video/webm" });
-    const chunks = [];
-    rec.ondataavailable = (e) => chunks.push(e.data);
-    rec.onstop = () => {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob(chunks, { type: "video/webm" }));
-      a.download = "sketchflip.webm"; a.click();
-      setRecording(false);
-    };
+  async function exportVideo() {
     setPlaying(false); setRecording(true);
-    let n = 0;
-    draw(ctx, frames[0], 0); rec.start();
-    const t = setInterval(() => {
-      if (++n >= frames.length) { clearInterval(t); rec.stop(); } else draw(ctx, frames[n], n);
-    }, 1000 / opt.fps);
+    try {
+      const blob = await exportMp4({ frames, fps: opt.fps, smooth,
+        onProgress: (n, of) => n % 10 === 0 && setStatus(`Saving video ${Math.round((n / of) * 100)}%`) });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "sketchflip.mp4"; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      setStatus("Video saved.");
+    } catch (e) { setStatus(e.message); }
+    setRecording(false);
   }
 
   const field = (k) => ({ value: cfg[k], onChange: (e) => setCfg({ ...cfg, [k]: e.target.value }) });
@@ -125,6 +133,8 @@ function App() {
         {(cfg.provider === "openai" || local) && <label>{local ? "Ollama address" : "Base URL"}<input {...field("base_url")} /></label>}
         <label>Story<textarea rows="5" maxLength="5000" value={story} onChange={(e) => setStory(e.target.value)} /></label>
         <div className="row">{num("fps", "Frames per second", 24)}{num("seconds", "Seconds", 60)}{num("batch", "Frames per call", 8)}</div>
+        <label className="check"><input type="checkbox" checked={smooth} onChange={(e) => setSmooth(e.target.checked)} />
+          Smooth motion (adds in-between frames to the preview and the video)</label>
         <div className="row">
           {busy ? <button onClick={() => abort.current.abort()}>Stop</button>
             : <button className="go" disabled={recording} onClick={() => run(true)}>Animate {total} frames</button>}
