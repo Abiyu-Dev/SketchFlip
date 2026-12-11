@@ -4,6 +4,7 @@ import { animate } from "./ai";
 import { draw } from "./draw";
 import { frameAt } from "./blend";
 import { exportMp4, BOIL_RATE } from "./export";
+import { modelNames } from "./three/catalog";
 import "./style.css";
 
 const BMC = import.meta.env.VITE_BMC_URL || "https://buymeacoffee.com/YOUR_NAME";
@@ -20,7 +21,9 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [recording, setRecording] = useState(false);
   const [smooth, setSmooth] = useState(true);
-  const canvas = useRef(), abort = useRef();
+  const [mode, setMode] = useState("3d");
+  const [names, setNames] = useState([]);
+  const canvas = useRef(), abort = useRef(), stage = useRef();
   const total = Math.min(600, Math.max(1, Math.round(opt.fps * opt.seconds)));
   const local = cfg.provider === "ollama";
   const [installed, setInstalled] = useState([]);
@@ -42,22 +45,57 @@ function App() {
     if (provider === "ollama") { setOpt({ ...opt, batch: 1 }); loadModels(base_url); }
   }
 
-  useEffect(() => { if (!recording && !playing) draw(canvas.current.getContext("2d"), frames[i], i); }, [frames, i, recording, playing]);
+  useEffect(() => {
+    modelNames().then(setNames);
+  }, []);
+
+  const d3 = mode === "3d";
+
+  useEffect(() => {
+    if (recording || playing) return;
+    if (d3) {
+      if (!stage.current && canvas.current) {
+        import("./three/stage.js").then(({ Stage }) => {
+          stage.current = new Stage(canvas.current, 800, 450);
+          stage.current.render(frames[i]);
+        });
+      } else if (stage.current) {
+        stage.current.render(frames[i]);
+      }
+    } else {
+      const ctx = canvas.current?.getContext("2d");
+      if (ctx) draw(ctx, frames[i], i);
+    }
+  }, [frames, i, recording, playing, d3]);
+
   useEffect(() => {
     if (!playing || !frames.length) return;
-    const ctx = canvas.current.getContext("2d");
     const t0 = performance.now(), start = i;
     let raf, last = -1;
-    const tick = (now) => {
-      const pos = (start + ((now - t0) * opt.fps) / 1000) % frames.length;
-      draw(ctx, frameAt(frames, pos, smooth), 0, Math.floor((pos / opt.fps) * BOIL_RATE));
-      const k = Math.floor(pos);
-      if (k !== last) { last = k; setI(k); }
+    if (d3) {
+      const tick = (now) => {
+        Promise.all([import("./three/blend3d.js"), import("./blend.js")]).then(([{ blend3d }, { frameAt }]) => {
+          const pos = (start + ((now - t0) * opt.fps) / 1000) % frames.length;
+          stage.current?.render(frameAt(frames, pos, smooth, blend3d));
+          const k = Math.floor(pos);
+          if (k !== last) { last = k; setI(k); }
+          raf = requestAnimationFrame(tick);
+        });
+      };
       raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
+    } else {
+      const ctx = canvas.current?.getContext("2d");
+      const tick = (now) => {
+        const pos = (start + ((now - t0) * opt.fps) / 1000) % frames.length;
+        draw(ctx, frameAt(frames, pos, smooth), 0, Math.floor((pos / opt.fps) * BOIL_RATE));
+        const k = Math.floor(pos);
+        if (k !== last) { last = k; setI(k); }
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    }
     return () => cancelAnimationFrame(raf);
-  }, [playing, frames, opt.fps, smooth]);
+  }, [playing, frames, opt.fps, smooth, d3]);
 
   async function run(fresh) {
     if ((!local && !cfg.api_key) || !cfg.model || !story.trim()) return setStatus(local ? "Pick a model and write a story first." : "Add your API key, model name and story first.");
@@ -65,10 +103,16 @@ function App() {
     setBusy(true); setPlaying(false);
     if (fresh) { setFrames([]); setPlan(null); setI(0); }
     try {
-      await animate({ cfg, story, total, fps: opt.fps, batch: Math.max(1, opt.batch),
+      const opts = { cfg, story, total, fps: opt.fps, batch: Math.max(1, opt.batch),
         plan: fresh ? null : plan, frames: fresh ? [] : frames, signal: abort.current.signal,
         onPlan: setPlan, onStatus: setStatus,
-        onFrames: (f) => { setFrames(f); setI(f.length - 1); } });
+        onFrames: (f) => { setFrames(f); setI(f.length - 1); } };
+      if (d3) {
+        opts.mode = "3d";
+        opts.names = names;
+        if (stage.current && frames.length) await stage.current.preload(f => f);
+      }
+      await animate(opts);
       setStatus("Done. Press Play."); setI(0);
     } catch (e) {
       setStatus(e.name === "AbortError" ? "Stopped. Press Continue to resume." : e.message);
@@ -79,7 +123,8 @@ function App() {
   async function exportVideo() {
     setPlaying(false); setRecording(true);
     try {
-      const blob = await exportMp4({ frames, fps: opt.fps, smooth,
+      if (d3) await stage.current?.preload(frames);
+      const blob = await exportMp4({ frames, fps: opt.fps, smooth, mode,
         onProgress: (n, of) => n % 10 === 0 && setStatus(`Saving video ${Math.round((n / of) * 100)}%`) });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
@@ -113,6 +158,12 @@ function App() {
         </div>
       </section>
       <section className="controls">
+        <div className="row">
+          <label><input type="radio" name="mode" value="2d" checked={!d3} onChange={() => { setMode("2d"); setFrames([]); }} disabled={busy} />
+            2D hand-drawn</label>
+          <label><input type="radio" name="mode" value="3d" checked={d3} onChange={() => { setMode("3d"); setFrames([]); }} disabled={busy} />
+            3D realistic</label>
+        </div>
         <label>Provider
           <select value={cfg.provider} disabled={busy} onChange={(e) => pickProvider(e.target.value)}>
             <option value="gemini">Google Gemini</option>

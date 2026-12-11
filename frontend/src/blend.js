@@ -62,10 +62,10 @@ export function blendFrames(a, b, t, prev, next) {
 }
 
 // Frame to show at a fractional keyframe position. Holds the last keyframe at the end.
-export function frameAt(frames, pos, smooth = true) {
+export function frameAt(frames, pos, smooth = true, mix = blendFrames) {
   const n = frames.length;
   if (!n) return undefined;
   const k = Math.min(n - 1, Math.max(0, Math.floor(pos)));
   if (!smooth || k >= n - 1) return frames[k];
-  return blendFrames(frames[k], frames[k + 1], pos - k, frames[k - 1], frames[k + 2]);
+  return mix(frames[k], frames[k + 1], pos - k, frames[k - 1], frames[k + 2]);
 }
