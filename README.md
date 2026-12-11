@@ -14,7 +14,7 @@ Turn a story into a hand-drawn flipbook or 3D animation. Type a story, pick a st
 ```bash
 cd backend
 python -m venv venv
-source venv/bin/activate  # on Windows: venv\Scripts\activate
+venv\Scripts\activate  # on Mac: source venv/bin/activate
 pip install -r requirements.txt
 python manage.py runserver
 ```
@@ -30,12 +30,12 @@ npm run dev
 
 4. Pick a provider and model, write a story, press **Animate**, then **Play** and **Save video**.
 
-**Next time:** Skip the install steps; just run `source venv/bin/activate && python manage.py runserver` and `npm run dev`.
+**Next time:** Skip the install steps; just run `venv\Scripts\activate && python manage.py runserver` and `npm run dev`.
 
 ## Styles
 
 ### 2D hand-drawn
-Roughjs strokes with a boiling-line wobble (like a real flipbook). Fast, good for ads and sketches.
+Roughjs strokes with a boiling-line wobble (like a real flipbook). Fast, good for sketches.
 - 800×450 canvas, smooth blending at your FPS.
 - Export: 1280×720 MP4 at 30 fps.
 
@@ -256,6 +256,6 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for all dependencies, versi
 
 ---
 
-**Made with ❤️ for creators, animators, and storytellers.**
+
 
 Questions? Open an issue on GitHub or email the maintainer.

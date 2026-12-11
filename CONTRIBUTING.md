@@ -14,7 +14,7 @@ Thanks for considering a contribution! This guide will help you get started.
    ```bash
    cd backend
    python -m venv venv
-   source venv/bin/activate  # on Windows: venv\Scripts\activate
+   venv/Scripts/activate  # on Windows: source venv\bin\activate
    pip install -r requirements.txt
    ```
 
@@ -29,7 +29,7 @@ Thanks for considering a contribution! This guide will help you get started.
 **Terminal 1 (backend):**
 ```bash
 cd backend
-source venv/bin/activate
+venv/Scripts/activate
 python manage.py runserver
 ```
 
@@ -250,7 +250,7 @@ Before submitting a PR:
 
 **Backend doesn't start**
 - Python version? Must be 3.10+: `python --version`.
-- Virtual env activated? `source venv/bin/activate`.
+- Virtual env activated? `venv\Scripts\activate`.
 - Dependencies installed? `pip install -r requirements.txt`.
 
 **Frontend doesn't start**
@@ -259,7 +259,7 @@ Before submitting a PR:
 - Port 5173 in use? Kill the process: `lsof -ti:5173 | xargs kill -9`.
 
 **Tests fail**
-- Venv activated? `source venv/bin/activate`.
+- Venv activated? `venv\Scripts\activate`.
 - Pytest installed? `pip install pytest pytest-django`.
 - Test database isolated? Tests use an in-memory SQLite by default.
 
