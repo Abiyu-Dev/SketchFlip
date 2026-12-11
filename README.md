@@ -1,6 +1,12 @@
 # SketchFlip
-Type a story, get a hand-drawn flipbook animation. An AI model writes drawing data frame by frame; your browser draws it.
-React + Django REST Framework. Bring your own API key (Gemini, Anthropic, or any OpenAI-compatible provider), or run free local models with Ollama: see [docs/OLLAMA.md](docs/OLLAMA.md).
+Type a story, get a hand-drawn flipbook or 3D animation. An AI model writes drawing or scene data frame by frame; your browser renders it.
+React + Django REST Framework. Bring your own API key (Gemini, Anthropic, or any OpenAI-compatible provider), or use free local Ollama models.
+
+**Pick your style:**
+- **2D hand-drawn**: Roughjs strokes with a boiling-line wobble. Fast, good for sketches and ads.
+- **3D realistic**: Three.js scenes with 14 built-in objects (car, house, tree, person, ufo, rocket, earth, etc.), lighting and camera moves. Use glTF models to add your own.
+
+Both export to MP4 at 1280×720 with smooth motion blending. See [docs/OLLAMA.md](docs/OLLAMA.md) for local models and [docs/3D.md](docs/3D.md) for 3D details.
 
 ## Run 
 1. Install Python 3.10+ (tick "Add to PATH"), Node.js LTS and Git.
