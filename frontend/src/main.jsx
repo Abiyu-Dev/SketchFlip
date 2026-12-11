@@ -19,6 +19,25 @@ function App() {
   const [recording, setRecording] = useState(false);
   const canvas = useRef(), abort = useRef();
   const total = Math.min(600, Math.max(1, Math.round(opt.fps * opt.seconds)));
+  const local = cfg.provider === "ollama";
+  const [installed, setInstalled] = useState([]);
+
+  async function loadModels(url = cfg.base_url) {
+    try {
+      const r = await fetch(`/api/ollama/models/?base_url=${encodeURIComponent(url)}`);
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      setInstalled(d.models);
+      setStatus(d.models.length ? "" : "Ollama is running but has no models. Run: ollama pull llama3.1");
+      if (d.models.length && !d.models.includes(cfg.model)) setCfg((c) => ({ ...c, model: d.models[0] }));
+    } catch (e) { setInstalled([]); setStatus(e.message || "Could not reach Ollama."); }
+  }
+  function pickProvider(provider) {
+    const base_url = provider === "ollama" ? "http://127.0.0.1:11434" : "https://api.openai.com/v1";
+    setCfg({ ...cfg, provider, base_url, model: "" });
+    setInstalled([]);
+    if (provider === "ollama") { setOpt({ ...opt, batch: 1 }); loadModels(base_url); }
+  }
 
   useEffect(() => { if (!recording) draw(canvas.current.getContext("2d"), frames[i], i); }, [frames, i, recording]);
   useEffect(() => {
@@ -28,7 +47,7 @@ function App() {
   }, [playing, frames.length, opt.fps]);
 
   async function run(fresh) {
-    if (!cfg.api_key || !cfg.model || !story.trim()) return setStatus("Add your API key, model name and story first.");
+    if ((!local && !cfg.api_key) || !cfg.model || !story.trim()) return setStatus(local ? "Pick a model and write a story first." : "Add your API key, model name and story first.");
     abort.current = new AbortController();
     setBusy(true); setPlaying(false);
     if (fresh) { setFrames([]); setPlan(null); setI(0); }
@@ -87,15 +106,23 @@ function App() {
       </section>
       <section className="controls">
         <label>Provider
-          <select {...field("provider")}>
+          <select value={cfg.provider} disabled={busy} onChange={(e) => pickProvider(e.target.value)}>
             <option value="gemini">Google Gemini</option>
             <option value="anthropic">Anthropic</option>
             <option value="openai">OpenAI-compatible</option>
+            <option value="ollama">Ollama (local, free)</option>
           </select>
         </label>
-        <label>Model name<input {...field("model")} placeholder="Copy it from your provider" /></label>
-        <label>API key<input type="password" {...field("api_key")} /></label>
-        {cfg.provider === "openai" && <label>Base URL<input {...field("base_url")} /></label>}
+        {local && installed.length > 0 ? (
+          <label>Installed model
+            <select {...field("model")}>{installed.map((m) => <option key={m}>{m}</option>)}</select>
+          </label>
+        ) : (
+          <label>Model name<input {...field("model")} placeholder={local ? "For example llama3.1" : "Copy it from your provider"} /></label>
+        )}
+        {local && <div className="row"><button type="button" onClick={() => loadModels()}>Refresh models</button></div>}
+        {!local && <label>API key<input type="password" {...field("api_key")} /></label>}
+        {(cfg.provider === "openai" || local) && <label>{local ? "Ollama address" : "Base URL"}<input {...field("base_url")} /></label>}
         <label>Story<textarea rows="5" maxLength="5000" value={story} onChange={(e) => setStory(e.target.value)} /></label>
         <div className="row">{num("fps", "Frames per second", 24)}{num("seconds", "Seconds", 60)}{num("batch", "Frames per call", 8)}</div>
         <div className="row">
