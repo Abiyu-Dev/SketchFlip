@@ -18,10 +18,12 @@ Real sizes: car 4 m long, person 1.75 m, house 6 m, tree 5 m. Keep the whole act
 
 const ANIMATOR_3D = (names) => `You are a 3D animator. ${FORMAT_3D(names)}
 Each frame continues from the one before it: keep the same ids and models, and change positions, turns and the camera in small, smooth steps. Every frame is complete (include unchanged objects). Use at most 25 objects. Keep the camera steady unless the story needs a move. Reply with JSON only.`;
-
+const API_URL = import.meta.env.VITE_API_BASE_URL || "";
 async function call(cfg, system, prompt, signal) {
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch("/api/generate/", {
+    const API_URL = import.meta.env.VITE_API_BASE_URL || "";
+
+    const res = await fetch(`${API_URL}/api/generate/`, {
       method: "POST", signal, headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...cfg, system, prompt }),
     });
